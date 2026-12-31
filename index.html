@@ -21,6 +21,7 @@ article.r{border-left:6px solid #f2b21b}article p{margin:2px 0;overflow-wrap:any
 <form id="login">
 <label>User ID<input id="uid" autocapitalize="none" autocomplete="username" required></label>
 <label>Password<input id="pw" type="password" autocomplete="current-password" required></label>
+<label><input type="checkbox" style="width:auto;min-height:0" onchange="document.getElementById('pw').type=this.checked?'text':'password'"> Show password</label>
 <button class="on full">Log in</button>
 </form>
 <div id="app" hidden>
@@ -62,7 +63,7 @@ const F=['phone','name','purpose','item','problem','cost','advance','mode','due'
 let rows=[],stop;
 const say=t=>$('msg').textContent=t;
 $('login').onsubmit=e=>{e.preventDefault();say('Logging in…');
-auth.signInWithEmailAndPassword($('uid').value.trim().toLowerCase()+DOMAIN,$('pw').value).catch(()=>say('Login failed. Check ID, password and internet.'))};
+auth.signInWithEmailAndPassword($('uid').value.trim().toLowerCase()+DOMAIN,$('pw').value).catch(x=>say('Login failed. Error: '+x.code+' ('+x.message+')'))};
 $('out').onclick=()=>auth.signOut();
 auth.onAuthStateChanged(u=>{
 if(stop)stop();rows=[];draw();say('');
