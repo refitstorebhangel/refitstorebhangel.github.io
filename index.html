@@ -25,7 +25,7 @@ article.r{border-left:6px solid #f2b21b}article p{margin:2px 0;overflow-wrap:any
 <button class="on full">Log in</button>
 </form>
 <div id="app" hidden>
-<nav><button id="t1" class="on">New entry</button><button id="t2">All entries</button><button id="t3">Buyback</button><button id="t4">Accessories</button><button id="out">Log out</button></nav>
+<nav><button id="t1" class="on">New entry</button><button id="t2">All entries</button><button id="t3">Buyback</button><button id="t4">Accessories</button><button id="t5">Reports</button><button id="out">Log out</button></nav>
 <form id="f">
 <label>Mobile number<input id="phone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" title="10 digit number" required></label>
 <label>Customer name<input id="name" required></label>
@@ -42,7 +42,7 @@ article.r{border-left:6px solid #f2b21b}article p{margin:2px 0;overflow-wrap:any
 <button class="on full" id="save">Save entry</button>
 </form>
 <section id="l" hidden><input id="q" type="search" placeholder="Search name, mobile or job card"><p id="sum"></p><select id="flt" aria-label="Filter"><option>All</option><option>Today</option><option>Open repairs</option><option>Late delivery</option></select>
-<button id="x1" class="full">Download walk-ins (Excel)</button><div id="list"></div></section>
+<div id="list"></div></section>
 <section id="bb" hidden>
 <form id="bf">
 <label>Handset name<input id="b_handset" placeholder="Samsung Galaxy S21" required></label>
@@ -59,7 +59,7 @@ article.r{border-left:6px solid #f2b21b}article p{margin:2px 0;overflow-wrap:any
 <button class="on full" id="bsave">Save buyback</button>
 </form>
 <input id="bq" type="search" placeholder="Search handset, model or IMEI"><p id="bsum"></p>
-<button id="x2" class="full">Download buyback (Excel)</button><div id="blist"></div>
+<div id="blist"></div>
 </section>
 <section id="ac" hidden>
 <form id="af">
@@ -71,7 +71,14 @@ article.r{border-left:6px solid #f2b21b}article p{margin:2px 0;overflow-wrap:any
 </form>
 <input id="aq" type="search" placeholder="Search accessory"><p id="asum"></p><div id="alist"></div>
 <h2>Recent sales</h2><div id="slist"></div>
-<button id="x3" class="full">Download stock (Excel)</button><p></p><button id="x4" class="full">Download sales (Excel)</button>
+
+</section>
+<section id="rp" hidden>
+<label>Report<select id="rt"></select></label>
+<label>From date<input id="rfrom" type="date"></label>
+<label>To date<input id="rto" type="date"></label>
+<button id="rshow" class="on full">Show report</button>
+<p id="rsum"></p><button id="rdl" class="full" hidden>Download this report (Excel)</button><div id="rlist"></div>
 </section>
 <details id="pwbox"><summary>Change my password</summary><input id="np" type="password" autocomplete="new-password" placeholder="New password (min 8)"><button id="cp" class="full">Update password</button></details>
 </div>
@@ -98,7 +105,7 @@ $('login').onsubmit=e=>{e.preventDefault();say('Logging in…');
 auth.signInWithEmailAndPassword($('uid').value.trim().toLowerCase()+DOMAIN,$('pw').value).catch(x=>say('Login failed. Error: '+x.code+' ('+x.message+')'))};
 $('out').onclick=()=>auth.signOut();
 auth.onAuthStateChanged(u=>{
-if(stop)stop();if(stop2)stop2();if(stop3)stop3();if(stop4)stop4();items=[];sales=[];drawA();$('af').reset();cancelEdit();rows=[];buys=[];draw();drawB();$('bf').reset();$('b_date').value=today();say('');
+if(stop)stop();if(stop2)stop2();if(stop3)stop3();if(stop4)stop4();items=[];sales=[];drawA();clearR();$('af').reset();cancelEdit();rows=[];buys=[];draw();drawB();$('bf').reset();$('b_date').value=today();say('');
 $('login').hidden=!!u;$('app').hidden=!u;$('login').reset();$('f').reset();$('rep').hidden=true;tab(1);
 if(u)stop2=db.collection('buyback').orderBy('at','desc').onSnapshot(s=>{buys=s.docs.map(d=>({...d.data(),id:d.id})).filter(x=>!x.deleted);drawB()},()=>say('Buyback: no access. Update the Firebase rules.'));
 if(u){const no=()=>say('Accessories: no access. Update the Firebase rules.'),map=s=>s.docs.map(d=>({...d.data(),id:d.id}));
@@ -106,8 +113,32 @@ stop3=db.collection('accessories').orderBy('at','desc').onSnapshot(s=>{items=map
 stop4=db.collection('sales').orderBy('at','desc').limit(200).onSnapshot(s=>{sales=map(s);drawA()},no)}
 if(u)stop=db.collection('visits').orderBy('at','desc').limit(500).onSnapshot(s=>{rows=s.docs.map(d=>({...d.data(),id:d.id})).filter(x=>!x.deleted);draw()},()=>say('No access. Ask the owner to add you as staff.'));
 });
-function tab(n){[['f','t1'],['l','t2'],['bb','t3'],['ac','t4']].forEach((p,i)=>{$(p[0]).hidden=n!=i+1;$(p[1]).className=n==i+1?'on':''})}
-$('t1').onclick=()=>{if(editV){cancelEdit();say('')}tab(1)};$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);$('t4').onclick=()=>tab(4);
+function tab(n){[['f','t1'],['l','t2'],['bb','t3'],['ac','t4'],['rp','t5']].forEach((p,i)=>{$(p[0]).hidden=n!=i+1;$(p[1]).className=n==i+1?'on':''})}
+$('t1').onclick=()=>{if(editV){cancelEdit();say('')}tab(1)};$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);$('t4').onclick=()=>tab(4);$('t5').onclick=()=>tab(5);
+const VC=['job','by','phone','name','note'],RC=['job','by','phone','name','item','problem','cost','advance','mode','paid','paidMode','due','status','note'],BC=['handset','model','imei','ram','rom','colour','buy','sell','date','seller','mobile','soldPrice','soldDate','by'];
+const day=t=>{const d=new Date(t);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const visit=(p,c)=>['visits',c,d=>d.purpose==p,d=>day(d.at)];
+const REP={'Accessory sales':['sales',['name','qty','price','buy','mode','by'],d=>!d.cancelled,d=>day(d.at)],
+'Purchase walk-ins':visit('Purchase',VC),'Enquiry':visit('Enquiry',VC),'Repair':visit('Repair',RC),'Warranty / Complaint':visit('Warranty / Complaint',VC),'Payment':visit('Payment',VC),'Other':visit('Other',VC),
+'Buyback purchased':['buyback',BC,d=>true,d=>d.date],'Buyback sold':['buyback',BC,d=>d.soldDate,d=>d.soldDate],
+'Accessory stock (current)':['accessories',['name','qty','buy','sell'],d=>true,null]};
+Object.keys(REP).forEach(k=>el('option',k,$('rt')));
+let out=[];
+function clearR(){out=[];$('rsum').textContent='';$('rlist').textContent='';$('rdl').hidden=true}
+$('rt').onchange=$('rfrom').onchange=$('rto').onchange=clearR;
+$('rshow').onclick=async()=>{clearR();const name=$('rt').value,[col,cols,keep,when]=REP[name],a=$('rfrom').value,b=$('rto').value;
+$('rshow').disabled=true;say('Loading report…');
+try{const snap=await db.collection(col).get(),list=[];snap.forEach(x=>{const d=x.data();if(d.deleted||!keep(d))return;if(when){const w=when(d);if((a&&w<a)||(b&&w>b))return}list.push(d)});
+list.sort((x,y)=>y.at-x.at);
+let total='';if(name=='Accessory sales')total=' | Sales ₹'+list.reduce((t,d)=>t+d.qty*d.price,0)+' | Profit ₹'+list.reduce((t,d)=>t+d.qty*(d.price-d.buy),0);
+if(name=='Buyback purchased')total=' | Total paid ₹'+list.reduce((t,d)=>t+(+d.buy||0),0);
+if(name=='Buyback sold')total=' | Profit ₹'+list.reduce((t,d)=>t+(d.soldPrice-d.buy),0);
+$('rsum').textContent=name+': '+list.length+' record(s)'+total;
+list.slice(0,100).forEach(d=>el('p',cols.map(c=>d[c]).filter(v=>v!==undefined&&v!=='').join(' | '),el('article','',$('rlist'))));
+const cell=v=>{let t=String(v??'');if(/^[=+\-@]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
+out=[['Entry time',...cols],...list.map(d=>[new Date(d.at).toLocaleString('en-IN'),...cols.map(c=>d[c])])].map(r=>r.map(cell).join(','));
+$('rdl').hidden=!list.length;say('')}catch(x){say('Report failed: '+x.code)}$('rshow').disabled=false};
+$('rdl').onclick=()=>{const l=document.createElement('a');l.href=URL.createObjectURL(new Blob(['\ufeff'+out.join('\r\n')],{type:'text/csv'}));l.download='ReFit-'+$('rt').value.replace(/[^A-Za-z]+/g,'-')+'-'+today()+'.csv';document.body.append(l);l.click();l.remove();say('Downloaded. Check your Downloads folder.')};
 let items=[],sales=[],stop3,stop4;
 const ref=(c,id)=>db.collection(c).doc(id);
 function drawA(){const q=$('aq').value.trim().toLowerCase(),sold=sales.filter(x=>!x.cancelled&&new Date(x.at).toDateString()==new Date().toDateString());
@@ -131,8 +162,6 @@ $('aq').oninput=drawA;
 $('af').onsubmit=async e=>{e.preventDefault();const name=$('a_name').value.trim(),qty=+$('a_qty').value;
 if(items.some(i=>i.name.toLowerCase()==name.toLowerCase())){say('Item already exists. Use Add stock on it.');return}
 $('asave').disabled=true;try{await db.collection('accessories').add({at:Date.now(),name,qty,buy:+$('a_buy').value,sell:+$('a_sell').value,by:who()});$('af').reset();say('Item added')}catch(x){say('Not saved: '+x.code)}$('asave').disabled=false};
-$('x3').onclick=()=>xl('accessories',['name','qty','buy','sell','by'],$('x3'));
-$('x4').onclick=()=>xl('sales',['name','qty','price','buy','mode','by','cancelled'],$('x4'));
 const BF=['handset','model','imei','ram','rom','colour','buy','sell','date','seller','mobile'];
 let buys=[],stop2;
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
@@ -153,15 +182,7 @@ db.collection('buyback').doc(b.id).update({soldPrice:v,soldDate:sd.value}).then(
 $('bq').oninput=drawB;$('b_date').value=today();
 $('bf').onsubmit=async e=>{e.preventDefault();const d={at:Date.now()};BF.forEach(k=>d[k]=$('b_'+k).value.trim());$('bsave').disabled=true;say('Saving…');
 try{if(editB){delete d.at;d.editedBy=who();await db.collection('buyback').doc(editB).update(d);editB=null;$('bsave').textContent='Save buyback'}else{d.by=who();await db.collection('buyback').add(d)}$('bf').reset();$('b_date').value=today();say('Buyback saved')}catch(x){say('Not saved: '+x.code)}$('bsave').disabled=false};
-async function xl(col,cols,btn){btn.disabled=true;say('Preparing file…');
-try{const snap=await db.collection(col).orderBy('at','desc').get();
-const cell=v=>{let t=String(v??'');if(/^[=+\-@]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
-const out=[['Entry time',...cols].map(cell).join(',')];
-snap.forEach(x=>{const d=x.data();if(d.deleted)return;out.push([new Date(d.at).toLocaleString('en-IN'),...cols.map(c=>d[c])].map(cell).join(','))});
-const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+out.join('\r\n')],{type:'text/csv'}));a.download='ReFit-'+col+'-'+today()+'.csv';document.body.append(a);a.click();a.remove();say('Downloaded. Check your Downloads folder.')}
-catch(x){say('Download failed: '+x.code)}btn.disabled=false}
-$('x1').onclick=()=>xl('visits',['job','by','phone','name','purpose','item','problem','cost','advance','mode','paid','paidMode','due','status','note'],$('x1'));
-$('x2').onclick=()=>xl('buyback',[...BF,'soldPrice','soldDate'],$('x2'));
+
 $('purpose').onchange=()=>$('rep').hidden=$('purpose').value!='Repair';
 $('phone').oninput=()=>{const p=$('phone').value,o=rows.filter(r=>r.phone==p);if(p.length==10&&o.length){$('name').value=o[0].name;say('Returning customer: '+o.length+' earlier visit(s)')}};
 function el(t,x,p){const e=document.createElement(t);e.textContent=x;p.append(e);return e}
