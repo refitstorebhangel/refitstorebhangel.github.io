@@ -130,7 +130,7 @@ auth.signInWithEmailAndPassword($('uid').value.trim().toLowerCase()+DOMAIN,$('pw
 $('out').onclick=()=>auth.signOut();
 auth.onAuthStateChanged(u=>{
 if(stop)stop();if(stop2)stop2();if(stop3)stop3();if(stop4)stop4();items=[];sales=[];cart=[];file=null;drawCart();$('billbox').hidden=true;$('c_name').value=$('c_phone').value='';drawA();clearR();$('af').reset();cancelEdit();rows=[];buys=[];draw();drawB();$('bf').reset();$('b_date').value=today();say('');
-$('login').hidden=!!u;$('app').hidden=!u;$('login').reset();$('f').reset();$('rep').hidden=true;tab(6);
+$('login').hidden=!!u;$('app').hidden=!u;$('login').reset();$('f').reset();$('rep').hidden=true;tab(6);$('af').hidden=u?.email!='owner'+DOMAIN;
 if(u)stop2=db.collection('buyback').orderBy('at','desc').onSnapshot(s=>{buys=s.docs.map(d=>({...d.data(),id:d.id})).filter(x=>!x.deleted);drawB()},()=>say('Buyback: no access. Update the Firebase rules.'));
 if(u){const no=()=>say('Accessories: no access. Update the Firebase rules.'),map=s=>s.docs.map(d=>({...d.data(),id:d.id}));
 stop3=db.collection('accessories').orderBy('at','desc').onSnapshot(s=>{items=map(s).filter(x=>!x.deleted);drawA()},no);
