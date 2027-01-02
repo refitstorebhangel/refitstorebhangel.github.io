@@ -162,7 +162,7 @@ m.forEach(i=>{const a=el('article','',L);el('strong',i.name,a);el('p','In stock:
 const n=el('input','',el('label','Quantity',a));n.type='number';n.min=1;n.value=1;
 const p=el('input','',el('label','Price each (₹)',a));p.type='number';p.min=0;p.value=i.sell;
 const md=el('select','',a);md.setAttribute('aria-label','Payment mode');['Cash','UPI','Card'].forEach(v=>el('option',v,md));
-const row=el('p','',a),sb=el('button','Sell',row),ad=el('button','Add stock',row),rm=el('button','Delete item',row);
+const row=el('p','',a),sb=el('button','Sell',row),ad=el('button','Add stock',row),rm=el('button','Delete item',row);ad.hidden=rm.hidden=!isOwner();
 const qty=()=>{const v=+n.value;if(Number.isInteger(v)&&v>0)return v;say('Enter a whole quantity');return 0};
 const run=(fn,ok)=>{sb.disabled=ad.disabled=true;db.runTransaction(async t=>{const d=(await t.get(ref('accessories',i.id))).data();fn(t,d)}).then(()=>say(ok),x=>say('Not saved: '+x.message)).finally(()=>{sb.disabled=ad.disabled=false})};
 sb.onclick=()=>{const v=qty(),price=+p.value;if(!v)return;if(p.value===''||price<0){say('Enter the price');return}
@@ -172,7 +172,7 @@ rm.onclick=()=>{if(confirm('Delete '+i.name+'?'))ref('accessories',i.id).update(
 fillItems();
 const S=$('slist');S.textContent='';sales.slice(0,20).forEach(x=>{const a=el('article','',S);el('p',x.name+' x '+x.qty+(x.foc?' FOC':' @ ₹'+x.price)+' ('+x.mode+')'+(x.cancelled?' CANCELLED':''),a);el('small',new Date(x.at).toLocaleString('en-IN')+' by '+x.by,a);
 if(x.bill&&!x.cancelled)el('button','Bill '+x.bill,el('p','',a)).onclick=()=>showBill(x.bill);
-if(!x.cancelled)el('button','Cancel sale',el('p','',a)).onclick=()=>{if(confirm('Cancel this sale and return the stock?'))db.runTransaction(async t=>{const sr=ref('sales',x.id),ir=ref('accessories',x.item),sd=(await t.get(sr)).data(),it=(await t.get(ir)).data();if(sd.cancelled)return;t.update(sr,{cancelled:true,cancelledBy:who()});t.update(ir,{qty:it.qty+sd.qty})}).then(()=>say('Sale cancelled'),()=>say('Not cancelled'))}})}
+if(!x.cancelled&&isOwner())el('button','Cancel sale',el('p','',a)).onclick=()=>{if(confirm('Cancel this sale and return the stock?'))db.runTransaction(async t=>{const sr=ref('sales',x.id),ir=ref('accessories',x.item),sd=(await t.get(sr)).data(),it=(await t.get(ir)).data();if(sd.cancelled)return;t.update(sr,{cancelled:true,cancelledBy:who()});t.update(ir,{qty:it.qty+sd.qty})}).then(()=>say('Sale cancelled'),()=>say('Not cancelled'))}})}
 $('aq').oninput=drawA;
 let cart=[],file=null;
 function fillItems(){const o=$('c_item'),v=o.value;o.textContent='';items.filter(i=>i.qty>0).forEach(i=>el('option',i.name+' ('+i.qty+' left)',o).value=i.id);if(v)o.value=v;if(o.selectedIndex<0)o.selectedIndex=0;if(o.value!=v)setPrice()}
@@ -267,7 +267,8 @@ const who=()=>auth.currentUser.email.split('@')[0];
 const late=r=>r.purpose=='Repair'&&r.due&&r.due<today()&&r.status!=ST[2]&&r.status!=ST[3];
 const match=r=>{const f=$('flt').value;return f=='All'||(f=='Today'&&new Date(r.at).toDateString()==new Date().toDateString())||(f=='Open repairs'&&r.purpose=='Repair'&&r.status!=ST[3])||(f=='Late delivery'&&late(r))};
 function cancelEdit(){editV=editB=null;$('f').reset();$('bf').reset();$('rep').hidden=true;$('b_date').value=today();$('save').textContent='Save entry';$('bsave').textContent='Save buyback'}
-function actions(a,col,r){const row=el('p','',a);
+const isOwner=()=>auth.currentUser?.email=='owner'+DOMAIN;
+function actions(a,col,r){if(!isOwner())return;const row=el('p','',a);
 el('button','Edit',row).onclick=()=>{cancelEdit();if(col=='visits'){editV=r.id;F.forEach(k=>$(k).value=r[k]??'');if(!r.mode)$('mode').value='Cash';$('rep').hidden=r.purpose!='Repair';$('save').textContent='Update entry';tab(1)}else{editB=r.id;BF.forEach(k=>$('b_'+k).value=r[k]??'');$('bsave').textContent='Update buyback'}say('Editing. Change the details and press Update.');$(col=='visits'?'f':'bf').scrollIntoView()};
 el('button','Delete',row).onclick=()=>{if(confirm('Delete this record?'))db.collection(col).doc(r.id).update({deleted:true,deletedBy:who()}).then(()=>{cancelEdit();say('Deleted')},()=>say('Not deleted'))}}
 $('cp').onclick=()=>{const p=$('np').value;if(p.length<8){say('Use at least 8 characters');return}auth.currentUser.updatePassword(p).then(()=>{$('np').value='';say('Password changed')},x=>say(x.code=='auth/requires-recent-login'?'Log out, log in again, then change the password.':'Not changed: '+x.code));scrollTo(0,0)};
