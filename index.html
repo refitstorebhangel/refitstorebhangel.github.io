@@ -226,16 +226,19 @@ const total=lines.reduce((t,c)=>t+c.qty*c.price,0);
 $('billbox').hidden=false;$('billinfo').textContent='Bill '+no+' | '+name+' | ₹'+total;
 $('b_wa').href='https://wa.me/91'+encodeURIComponent(phone)+'?text='+encodeURIComponent('FutureTech Retail & Care\nBill '+no+'\n'+lines.map(c=>c.name+' x '+c.qty+(c.foc?' = FOC':' = Rs '+c.qty*c.price)+' (Warranty: '+(c.warranty||'No warranty')+')').join('\n')+'\nTotal: Rs '+total+' ('+mode+')\nThank you!');
 file=null;if(!window.jspdf){say('PDF tool did not load. Check internet and reopen the app.');return}
-const p=new jspdf.jsPDF({format:'a5'});let y=14;
-const t=(x,X,o)=>p.text(String(x),X,y,o),line=()=>{p.line(10,y,138,y);y+=6};
-p.setFont('helvetica','bold').setFontSize(15);t('FutureTech Retail & Care',74,{align:'center'});y+=6;
-p.setFont('helvetica','normal').setFontSize(8.5);t('Dadri Main Road, Pillar No. 108, Bhangel, Noida, Uttar Pradesh - 201304',74,{align:'center'});y+=7;
-p.setFontSize(11);t('BILL / CASH MEMO',74,{align:'center'});y+=4;line();
-p.setFontSize(9);t('Bill No: '+no,10);t('Date: '+new Date(at).toLocaleDateString('en-IN'),138,{align:'right'});y+=5;t('Customer: '+name,10);t('Mobile: '+phone,138,{align:'right'});y+=4;line();
-t('Item',10);t('Qty',90,{align:'right'});t('Rate (Rs)',114,{align:'right'});t('Amount (Rs)',138,{align:'right'});y+=3;line();
-lines.forEach(c=>{const n=p.splitTextToSize(c.name+' (Warranty: '+(c.warranty||'No warranty')+')',70);if(y+n.length*5>190){p.addPage();y=14}t(n,10);t(c.qty,90,{align:'right'});t(c.foc?'FOC':c.price,114,{align:'right'});t(c.foc?0:c.qty*c.price,138,{align:'right'});y+=n.length*5});
-line();p.setFont('helvetica','bold').setFontSize(11);t('Total: Rs '+total,138,{align:'right'});y+=7;
-p.setFont('helvetica','normal').setFontSize(8.5);t('Payment: '+mode,10);y+=5;t('This is not a tax invoice. No GST charged.',10);y+=5;t('Thank you for shopping with us!',10);
+const p=new jspdf.jsPDF({format:'a5'});let y;
+const t=(x,X,Y,o)=>p.text(String(x),X,Y,o),font=(size,bold)=>p.setFont('helvetica',bold?'bold':'normal').setFontSize(size),R={align:'right'},C={align:'center'};
+const head=()=>{p.setFillColor(20,71,184).rect(0,0,148,27,'F');p.setTextColor(255);font(17,1);t('FutureTech Retail & Care',74,11,C);font(8);t('Dadri Main Road, Pillar No. 108, Bhangel, Noida, Uttar Pradesh - 201304',74,18,C);font(9,1);t('BILL / CASH MEMO',74,24,C);p.setTextColor(0)};
+const cols=()=>{p.setFillColor(230,236,250).rect(8,y,132,8,'F');font(8.5,1);t('#',10,y+5.5);t('Item / Warranty',17,y+5.5);t('Qty',92,y+5.5,R);t('Rate (Rs)',114,y+5.5,R);t('Amount (Rs)',138,y+5.5,R);y+=8};
+head();font(9);t('Bill No: '+no,8,35);t('Date: '+new Date(at).toLocaleDateString('en-IN'),140,35,R);
+font(9,1);t('Billed to: '+p.splitTextToSize(name,80)[0],8,42);font(9);t('Mobile: '+phone,140,42,R);y=47;cols();
+lines.forEach((c,i)=>{font(9);const n=p.splitTextToSize(c.name,64),h=n.length*4.2+7;if(y+h>185){p.addPage();head();y=32;cols();font(9)}
+t(i+1,10,y+5);t(n,17,y+5);t(c.qty,92,y+5,R);t(c.foc?'FOC':c.price,114,y+5,R);t(c.foc?0:c.qty*c.price,138,y+5,R);
+font(7.5);p.setTextColor(90);t('Warranty: '+(c.warranty||'No warranty'),17,y+n.length*4.2+4.5);p.setTextColor(0);y+=h;p.setDrawColor(210).line(8,y,140,y)});
+if(y>160){p.addPage();head();y=32}
+y+=4;p.setFillColor(20,71,184).rect(78,y,62,10,'F');p.setTextColor(255);font(11,1);t('TOTAL',82,y+6.8);t('Rs '+total,136,y+6.8,R);p.setTextColor(0);font(9);t('Payment: '+mode,8,y+6.8);
+y+=20;font(7.5);t('This is not a tax invoice. No GST charged.',8,y);t('Please keep this bill for any warranty claim.',8,y+4);
+font(8.5,1);t('For FutureTech Retail & Care',140,y+2,R);font(8);t('Authorised Signatory',140,y+16,R);font(9);t('Thank you, visit again!',74,y+24,C);
 file=new File([p.output('blob')],'Bill-'+no+'.pdf',{type:'application/pdf'})}
 const save=()=>{const l=document.createElement('a');l.href=URL.createObjectURL(file);l.download=file.name;document.body.append(l);l.click();l.remove()};
 $('b_down').onclick=()=>{if(file)save()};
