@@ -11,7 +11,7 @@ main{max-width:520px;margin:auto;padding:14px}h1{font-size:22px}
 button,input,select,textarea{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px;min-height:46px}
 input,select,textarea{width:100%}label{display:block;margin-bottom:10px;font-weight:600}
 button{font-weight:600}.on{background:var(--main);color:var(--on)}.full{width:100%}
-nav{display:flex;gap:8px;margin-bottom:12px}nav button{flex:1}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}nav button{flex:1}
 article{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
 article.r{border-left:6px solid #f2b21b}article p{margin:2px 0;overflow-wrap:anywhere}article a{color:var(--main)}
 [hidden]{display:none!important}
@@ -25,7 +25,7 @@ article.r{border-left:6px solid #f2b21b}article p{margin:2px 0;overflow-wrap:any
 <button class="on full">Log in</button>
 </form>
 <div id="app" hidden>
-<nav><button id="t1" class="on">New entry</button><button id="t2">All entries</button><button id="t3">Buyback</button><button id="out">Log out</button></nav>
+<nav><button id="t1" class="on">New entry</button><button id="t2">All entries</button><button id="t3">Buyback</button><button id="t4">Accessories</button><button id="out">Log out</button></nav>
 <form id="f">
 <label>Mobile number<input id="phone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" title="10 digit number" required></label>
 <label>Customer name<input id="name" required></label>
@@ -61,6 +61,18 @@ article.r{border-left:6px solid #f2b21b}article p{margin:2px 0;overflow-wrap:any
 <input id="bq" type="search" placeholder="Search handset, model or IMEI"><p id="bsum"></p>
 <button id="x2" class="full">Download buyback (Excel)</button><div id="blist"></div>
 </section>
+<section id="ac" hidden>
+<form id="af">
+<label>Accessory name<input id="a_name" placeholder="Type-C charger 25W" required></label>
+<label>Quantity<input id="a_qty" type="number" min="1" step="1" required></label>
+<label>Purchase price each (₹)<input id="a_buy" type="number" min="0" required></label>
+<label>Selling price each (₹)<input id="a_sell" type="number" min="0" required></label>
+<button class="on full" id="asave">Add item</button>
+</form>
+<input id="aq" type="search" placeholder="Search accessory"><p id="asum"></p><div id="alist"></div>
+<h2>Recent sales</h2><div id="slist"></div>
+<button id="x3" class="full">Download stock (Excel)</button><p></p><button id="x4" class="full">Download sales (Excel)</button>
+</section>
 <details id="pwbox"><summary>Change my password</summary><input id="np" type="password" autocomplete="new-password" placeholder="New password (min 8)"><button id="cp" class="full">Update password</button></details>
 </div>
 </main>
@@ -86,13 +98,41 @@ $('login').onsubmit=e=>{e.preventDefault();say('Logging in…');
 auth.signInWithEmailAndPassword($('uid').value.trim().toLowerCase()+DOMAIN,$('pw').value).catch(x=>say('Login failed. Error: '+x.code+' ('+x.message+')'))};
 $('out').onclick=()=>auth.signOut();
 auth.onAuthStateChanged(u=>{
-if(stop)stop();if(stop2)stop2();cancelEdit();rows=[];buys=[];draw();drawB();$('bf').reset();$('b_date').value=today();say('');
+if(stop)stop();if(stop2)stop2();if(stop3)stop3();if(stop4)stop4();items=[];sales=[];drawA();$('af').reset();cancelEdit();rows=[];buys=[];draw();drawB();$('bf').reset();$('b_date').value=today();say('');
 $('login').hidden=!!u;$('app').hidden=!u;$('login').reset();$('f').reset();$('rep').hidden=true;tab(1);
 if(u)stop2=db.collection('buyback').orderBy('at','desc').onSnapshot(s=>{buys=s.docs.map(d=>({...d.data(),id:d.id})).filter(x=>!x.deleted);drawB()},()=>say('Buyback: no access. Update the Firebase rules.'));
+if(u){const no=()=>say('Accessories: no access. Update the Firebase rules.'),map=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+stop3=db.collection('accessories').orderBy('at','desc').onSnapshot(s=>{items=map(s).filter(x=>!x.deleted);drawA()},no);
+stop4=db.collection('sales').orderBy('at','desc').limit(200).onSnapshot(s=>{sales=map(s);drawA()},no)}
 if(u)stop=db.collection('visits').orderBy('at','desc').limit(500).onSnapshot(s=>{rows=s.docs.map(d=>({...d.data(),id:d.id})).filter(x=>!x.deleted);draw()},()=>say('No access. Ask the owner to add you as staff.'));
 });
-function tab(n){[['f','t1'],['l','t2'],['bb','t3']].forEach((p,i)=>{$(p[0]).hidden=n!=i+1;$(p[1]).className=n==i+1?'on':''})}
-$('t1').onclick=()=>{if(editV){cancelEdit();say('')}tab(1)};$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);
+function tab(n){[['f','t1'],['l','t2'],['bb','t3'],['ac','t4']].forEach((p,i)=>{$(p[0]).hidden=n!=i+1;$(p[1]).className=n==i+1?'on':''})}
+$('t1').onclick=()=>{if(editV){cancelEdit();say('')}tab(1)};$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);$('t4').onclick=()=>tab(4);
+let items=[],sales=[],stop3,stop4;
+const ref=(c,id)=>db.collection(c).doc(id);
+function drawA(){const q=$('aq').value.trim().toLowerCase(),sold=sales.filter(x=>!x.cancelled&&new Date(x.at).toDateString()==new Date().toDateString());
+const got={Cash:0,UPI:0,Card:0};sold.forEach(x=>got[x.mode]+=x.qty*x.price);
+$('asum').textContent='Sold today: Cash ₹'+got.Cash+', UPI ₹'+got.UPI+', Card ₹'+got.Card+' | Profit ₹'+sold.reduce((t,x)=>t+x.qty*(x.price-x.buy),0);
+const L=$('alist');L.textContent='';const m=items.filter(i=>i.name.toLowerCase().includes(q));if(!m.length)el('p','No accessories found',L);
+m.forEach(i=>{const a=el('article','',L);el('strong',i.name,a);el('p','In stock: '+i.qty+(i.qty<=2?' (LOW STOCK)':'')+' | Buy ₹'+i.buy+' | Sell ₹'+i.sell,a);
+const n=el('input','',el('label','Quantity',a));n.type='number';n.min=1;n.value=1;
+const p=el('input','',el('label','Price each (₹)',a));p.type='number';p.min=0;p.value=i.sell;
+const md=el('select','',a);md.setAttribute('aria-label','Payment mode');['Cash','UPI','Card'].forEach(v=>el('option',v,md));
+const row=el('p','',a),sb=el('button','Sell',row),ad=el('button','Add stock',row),rm=el('button','Delete item',row);
+const qty=()=>{const v=+n.value;if(Number.isInteger(v)&&v>0)return v;say('Enter a whole quantity');return 0};
+const run=(fn,ok)=>{sb.disabled=ad.disabled=true;db.runTransaction(async t=>{const d=(await t.get(ref('accessories',i.id))).data();fn(t,d)}).then(()=>say(ok),x=>say('Not saved: '+x.message)).finally(()=>{sb.disabled=ad.disabled=false})};
+sb.onclick=()=>{const v=qty(),price=+p.value;if(!v)return;if(p.value===''||price<0){say('Enter the price');return}
+run((t,d)=>{if(d.qty<v)throw new Error('Only '+d.qty+' in stock');t.update(ref('accessories',i.id),{qty:d.qty-v});t.set(db.collection('sales').doc(),{at:Date.now(),item:i.id,name:d.name,qty:v,price,buy:d.buy,mode:md.value,by:who()})},'Sale saved. Stock updated.')};
+ad.onclick=()=>{const v=qty();if(v&&confirm('Add '+v+' to stock of '+i.name+'?'))run((t,d)=>t.update(ref('accessories',i.id),{qty:d.qty+v}),'Stock added')};
+rm.onclick=()=>{if(confirm('Delete '+i.name+'?'))ref('accessories',i.id).update({deleted:true}).then(()=>say('Deleted'),()=>say('Not deleted'))}});
+const S=$('slist');S.textContent='';sales.slice(0,20).forEach(x=>{const a=el('article','',S);el('p',x.name+' x '+x.qty+' @ ₹'+x.price+' ('+x.mode+')'+(x.cancelled?' CANCELLED':''),a);el('small',new Date(x.at).toLocaleString('en-IN')+' by '+x.by,a);
+if(!x.cancelled)el('button','Cancel sale',el('p','',a)).onclick=()=>{if(confirm('Cancel this sale and return the stock?'))db.runTransaction(async t=>{const sr=ref('sales',x.id),ir=ref('accessories',x.item),sd=(await t.get(sr)).data(),it=(await t.get(ir)).data();if(sd.cancelled)return;t.update(sr,{cancelled:true,cancelledBy:who()});t.update(ir,{qty:it.qty+sd.qty})}).then(()=>say('Sale cancelled'),()=>say('Not cancelled'))}})}
+$('aq').oninput=drawA;
+$('af').onsubmit=async e=>{e.preventDefault();const name=$('a_name').value.trim(),qty=+$('a_qty').value;
+if(items.some(i=>i.name.toLowerCase()==name.toLowerCase())){say('Item already exists. Use Add stock on it.');return}
+$('asave').disabled=true;try{await db.collection('accessories').add({at:Date.now(),name,qty,buy:+$('a_buy').value,sell:+$('a_sell').value,by:who()});$('af').reset();say('Item added')}catch(x){say('Not saved: '+x.code)}$('asave').disabled=false};
+$('x3').onclick=()=>xl('accessories',['name','qty','buy','sell','by'],$('x3'));
+$('x4').onclick=()=>xl('sales',['name','qty','price','buy','mode','by','cancelled'],$('x4'));
 const BF=['handset','model','imei','ram','rom','colour','buy','sell','date','seller','mobile'];
 let buys=[],stop2;
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
