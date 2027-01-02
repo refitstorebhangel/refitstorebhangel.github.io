@@ -35,7 +35,15 @@ article,#cards button{box-shadow:0 2px 8px #0b1f5a14;border-radius:14px}
 </form>
 <div id="app" hidden>
 <nav><button id="t0">Home</button><button id="t1" class="on">New</button><button id="t2">Entries</button><button id="t3">Buyback</button><button id="t4">Stock</button><button id="t5">Reports</button></nav>
-<section id="db" hidden><h2 id="dday"></h2><div id="cards"></div><div id="low"></div></section>
+<section id="db" hidden><h2 id="dday"></h2><div id="cards"></div><div id="low"></div>
+<h2>Daily closing</h2><p id="ksum"></p>
+<form id="kf">
+<label>Entry<select id="k_type"><option>Opening cash</option><option>Shop expense</option><option>Purchase advance</option><option>Buyback payment</option><option>Cash received (other)</option><option>Cash taken by owner</option><option>Closing (cash counted)</option></select></label>
+<label>Amount (₹)<input id="k_amt" type="number" min="0" required></label>
+<label>Paid by<select id="k_mode"><option>Cash</option><option>UPI</option><option>Card</option></select></label>
+<label>Note<input id="k_note"></label>
+<button class="on full" id="ksave">Save</button>
+</form><div id="klist"></div></section>
 <form id="f">
 <label>Mobile number<input id="phone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" title="10 digit number" required></label>
 <label>Customer name<input id="name" required></label>
@@ -129,20 +137,27 @@ $('login').onsubmit=e=>{e.preventDefault();say('Logging in…');
 auth.signInWithEmailAndPassword($('uid').value.trim().toLowerCase()+DOMAIN,$('pw').value).catch(x=>say('Login failed. Error: '+x.code+' ('+x.message+')'))};
 $('out').onclick=()=>auth.signOut();
 auth.onAuthStateChanged(u=>{
-if(stop)stop();if(stop2)stop2();if(stop3)stop3();if(stop4)stop4();items=[];sales=[];cart=[];file=null;drawCart();$('billbox').hidden=true;$('c_name').value=$('c_phone').value='';drawA();clearR();$('af').reset();cancelEdit();rows=[];buys=[];draw();drawB();$('bf').reset();$('b_date').value=today();say('');
+if(stop)stop();if(stop2)stop2();if(stop3)stop3();if(stop4)stop4();if(stop5)stop5();cash=[];$('kf').reset();items=[];sales=[];cart=[];file=null;drawCart();$('billbox').hidden=true;$('c_name').value=$('c_phone').value='';drawA();clearR();$('af').reset();cancelEdit();rows=[];buys=[];draw();drawB();$('bf').reset();$('b_date').value=today();say('');
 $('login').hidden=!!u;$('app').hidden=!u;$('login').reset();$('f').reset();$('rep').hidden=true;tab(6);$('af').hidden=u?.email!='owner'+DOMAIN;
 if(u)stop2=db.collection('buyback').orderBy('at','desc').onSnapshot(s=>{buys=s.docs.map(d=>({...d.data(),id:d.id})).filter(x=>!x.deleted);drawB()},()=>say('Buyback: no access. Update the Firebase rules.'));
 if(u){const no=()=>say('Accessories: no access. Update the Firebase rules.'),map=s=>s.docs.map(d=>({...d.data(),id:d.id}));
 stop3=db.collection('accessories').orderBy('at','desc').onSnapshot(s=>{items=map(s).filter(x=>!x.deleted);drawA()},no);
 stop4=db.collection('sales').orderBy('at','desc').limit(200).onSnapshot(s=>{sales=map(s);drawA()},no)}
+if(u)stop5=db.collection('cash').orderBy('at','desc').limit(100).onSnapshot(s=>{cash=s.docs.map(d=>({...d.data(),id:d.id})).filter(x=>!x.deleted);drawD()},()=>say('Daily closing: no access. Update the Firebase rules.'));
 if(u)stop=db.collection('visits').orderBy('at','desc').limit(500).onSnapshot(s=>{rows=s.docs.map(d=>({...d.data(),id:d.id})).filter(x=>!x.deleted);draw()},()=>say('No access. Ask the owner to add you as staff.'));
 });
 function tab(n){[['f','t1'],['l','t2'],['bb','t3'],['ac','t4'],['rp','t5'],['db','t0']].forEach((p,i)=>{$(p[0]).hidden=n!=i+1;$(p[1]).className=n==i+1?'on':''})}
-$('t1').onclick=()=>{if(editV){cancelEdit();say('')}tab(1)};$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);$('t4').onclick=()=>tab(4);$('t5').onclick=()=>tab(5);$('t0').onclick=()=>{drawD();tab(6)};
+$('t1').onclick=()=>{if(editV){cancelEdit();say('')}tab(1)};$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);$('t4').onclick=()=>tab(4);$('t5').onclick=()=>tab(5);
+let cash=[],stop5;
+$('kf').onsubmit=async e=>{e.preventDefault();const type=$('k_type').value,amount=+$('k_amt').value,closing=type.startsWith('Closing');
+const d={at:Date.now(),type,amount,mode:closing||type=='Opening cash'?'Cash':$('k_mode').value,note:$('k_note').value.trim(),by:who()};
+if(closing){d.expected=drawK();d.difference=amount-d.expected}
+$('ksave').disabled=true;try{await db.collection('cash').add(d);$('kf').reset();say('Saved')}catch(x){say('Not saved: '+x.code)}$('ksave').disabled=false};$('t0').onclick=()=>{drawD();tab(6)};
 const VC=['job','by','phone','name','note'],RC=['job','by','phone','name','item','problem','cost','advance','mode','paid','paidMode','due','status','note'],BC=['handset','model','imei','ram','rom','colour','buy','sell','date','seller','mobile','soldPrice','soldDate','by'];
 const day=t=>{const d=new Date(t);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const visit=(p,c)=>['visits',c,d=>d.purpose==p,d=>day(d.at)];
-const REP={'Accessory sales':['sales',['bill','customer','phone','name','qty','price','foc','buy','mode','by'],d=>!d.cancelled,d=>day(d.at)],
+const REP={'Cash book':['cash',['type','mode','amount','note','expected','difference','by'],d=>true,d=>day(d.at)],
+'Accessory sales':['sales',['bill','customer','phone','name','qty','price','foc','buy','mode','by'],d=>!d.cancelled,d=>day(d.at)],
 'Purchase walk-ins':visit('Purchase',VC),'Enquiry':visit('Enquiry',VC),'Repair':visit('Repair',RC),'Warranty / Complaint':visit('Warranty / Complaint',VC),'Payment':visit('Payment',VC),'Other':visit('Other',VC),
 'Buyback purchased':['buyback',BC,d=>true,d=>d.date],'Buyback sold':['buyback',BC,d=>d.soldDate,d=>d.soldDate],
 'Accessory stock (current)':['accessories',['name','qty','buy','sell'],d=>true,null]};
@@ -250,6 +265,14 @@ try{if(editB){delete d.at;d.editedBy=who();await db.collection('buyback').doc(ed
 
 $('purpose').onchange=()=>$('rep').hidden=$('purpose').value!='Repair';
 $('phone').oninput=()=>{const p=$('phone').value,o=rows.filter(r=>r.phone==p);if(p.length==10&&o.length){$('name').value=o[0].name;say('Returning customer: '+o.length+' earlier visit(s)')}};
+function drawK(){const now=new Date().toDateString(),is=t=>new Date(t).toDateString()==now,day=cash.filter(k=>is(k.at));
+let col=0;rows.forEach(r=>{if(r.purpose!='Repair')return;if(is(r.at)&&(r.mode||'Cash')=='Cash')col+=+r.advance||0;(r.pays||[]).forEach(p=>{if(is(p.at)&&p.mode=='Cash')col+=p.amt})});
+sales.forEach(x=>{if(!x.cancelled&&is(x.at)&&x.mode=='Cash')col+=x.qty*x.price});
+const sum=t=>day.filter(k=>k.type==t&&k.mode=='Cash').reduce((a,k)=>a+k.amount,0);
+const open=(day.find(k=>k.type=='Opening cash')||{}).amount||0,inn=sum('Cash received (other)'),out=sum('Shop expense')+sum('Purchase advance')+sum('Buyback payment')+sum('Cash taken by owner'),exp=open+col+inn-out,cl=day.find(k=>k.type=='Closing (cash counted)');
+$('ksum').textContent='Opening ₹'+open+' + Sales/repair cash ₹'+col+' + Other ₹'+inn+' − Paid out ₹'+out+' = Expected cash ₹'+exp+(cl?' | Counted ₹'+cl.amount+' | Difference ₹'+(cl.amount-exp):'');
+const L=$('klist');L.textContent='';day.forEach(k=>{const a=el('article',k.type+': ₹'+k.amount+' ('+k.mode+')'+(k.note?' - '+k.note:'')+' by '+k.by+' ',L);if(isOwner())el('button','Delete',a).onclick=()=>{if(confirm('Delete this entry?'))db.collection('cash').doc(k.id).update({deleted:true}).catch(()=>say('Not deleted'))}});
+return exp}
 function drawD(){const C=$('cards');C.textContent='';const now=new Date().toDateString(),is=t=>new Date(t).toDateString()==now;
 const got={Cash:0,UPI:0,Card:0};rows.forEach(r=>{if(r.purpose!='Repair')return;if(is(r.at))got[r.mode||'Cash']+=+r.advance||0;(r.pays||[]).forEach(p=>{if(is(p.at))got[p.mode]+=p.amt})});
 const sold=sales.filter(x=>!x.cancelled&&is(x.at));sold.forEach(x=>got[x.mode]+=x.qty*x.price);
@@ -264,7 +287,7 @@ card('Ready for pickup',open.filter(r=>r.status==ST[2]).length,list('Open repair
 card('Accessory sales','₹'+sold.reduce((t,x)=>t+x.qty*x.price,0),()=>tab(4));
 card('Buyback bought today',bought.length+' | ₹'+bought.reduce((t,b)=>t+(+b.buy||0),0),()=>tab(3),true);
 $('dday').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'});
-const L=$('low');L.textContent='';const low=items.filter(i=>i.qty<=2);if(low.length){el('h2','Low stock',L);low.forEach(i=>el('article',i.name+': '+i.qty+' left',L))}}
+drawK();const L=$('low');L.textContent='';const low=items.filter(i=>i.qty<=2);if(low.length){el('h2','Low stock',L);low.forEach(i=>el('article',i.name+': '+i.qty+' left',L))}}
 function el(t,x,p){const e=document.createElement(t);e.textContent=x;p.append(e);return e}
 function draw(){drawD();
 const s=$('q').value.trim().toLowerCase(),today=new Date().toDateString();
@@ -285,7 +308,7 @@ const b=el('button','Record payment',a);b.onclick=()=>{const n=+amt.value;if(!(n
 db.collection('visits').doc(r.id).update({paid:(+r.paid||0)+n,paidMode:pm.value,pays:firebase.firestore.FieldValue.arrayUnion({amt:n,mode:pm.value,at:Date.now()})}).then(()=>say('Payment saved'),()=>{b.disabled=false;say('Payment not saved')})}}}
 if(r.note)el('p',r.note,a);el('small',new Date(r.at).toLocaleString('en-IN')+(r.by?' by '+r.by:''),a);if(late(r))el('strong',' | LATE DELIVERY',a);actions(a,'visits',r);
 if(rp){const x=el('select','',a);ST.forEach(v=>el('option',v,x));x.value=r.status;
-x.onchange=()=>db.collection('visits').doc(r.id).update({status:x.value}).catch(()=>say('Status not saved'))}
+x.onchange=()=>{const due=(+r.cost||0)-(+r.advance||0)-(+r.paid||0);if(x.value==ST[3]&&due>0){x.value=r.status;say('Collect the balance ₹'+due+' before delivery');scrollTo(0,0);return}db.collection('visits').doc(r.id).update({status:x.value}).catch(()=>say('Status not saved'))}}
 })}
 $('q').oninput=draw;$('flt').onchange=draw;
 let editV=null,editB=null;
