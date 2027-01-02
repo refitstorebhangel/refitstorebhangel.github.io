@@ -80,13 +80,14 @@ article,#cards button{box-shadow:0 2px 8px #0b1f5a14;border-radius:14px}
 <div id="blist"></div>
 </section>
 <section id="ac" hidden>
-<h2>New bill</h2>
+<h2>New bill</h2><p><strong>FutureTech Retail &amp; Care</strong></p>
 <label>Customer name<input id="c_name"></label>
 <label>Customer mobile<input id="c_phone" type="tel" inputmode="numeric" maxlength="10"></label>
 <label>Item<select id="c_item"></select></label>
 <label>Quantity<input id="c_qty" type="number" min="1" value="1"></label>
 <label>Price each (₹)<input id="c_price" type="number" min="0"></label>
 <label><input id="c_foc" type="checkbox" style="width:auto;min-height:0"> FOC (free of cost)</label>
+<label>Warranty<select id="c_war"><option>No warranty</option><option>7 days</option><option>15 days</option><option>1 month</option><option>3 months</option><option>6 months</option><option>1 year</option></select></label>
 <button id="c_add" class="full">Add to bill</button><div id="cart"></div>
 <label>Payment mode<select id="c_mode"><option>Cash</option><option>UPI</option><option>Card</option></select></label>
 <button id="c_make" class="on full">Save bill</button>
@@ -157,7 +158,7 @@ const VC=['job','by','phone','name','note'],RC=['job','by','phone','name','item'
 const day=t=>{const d=new Date(t);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const visit=(p,c)=>['visits',c,d=>d.purpose==p,d=>day(d.at)];
 const REP={'Cash book':['cash',['type','mode','amount','note','expected','difference','by'],d=>true,d=>day(d.at)],
-'Accessory sales':['sales',['bill','customer','phone','name','qty','price','foc','buy','mode','by'],d=>!d.cancelled,d=>day(d.at)],
+'Accessory sales':['sales',['bill','customer','phone','name','qty','price','foc','warranty','buy','mode','by'],d=>!d.cancelled,d=>day(d.at)],
 'Purchase walk-ins':visit('Purchase',VC),'Enquiry':visit('Enquiry',VC),'Repair':visit('Repair',RC),'Warranty / Complaint':visit('Warranty / Complaint',VC),'Payment':visit('Payment',VC),'Other':visit('Other',VC),
 'Buyback purchased':['buyback',BC,d=>true,d=>d.date],'Buyback sold':['buyback',BC,d=>d.soldDate,d=>d.soldDate],
 'Accessory stock (current)':['accessories',['name','qty','buy','sell'],d=>true,null]};
@@ -204,11 +205,11 @@ let cart=[],file=null;
 function fillItems(){const o=$('c_item'),v=o.value;o.textContent='';items.filter(i=>i.qty>0).forEach(i=>el('option',i.name+' ('+i.qty+' left)',o).value=i.id);if(v)o.value=v;if(o.selectedIndex<0)o.selectedIndex=0;if(o.value!=v)setPrice()}
 function setPrice(){const i=items.find(i=>i.id==$('c_item').value);$('c_price').value=i?i.sell:''}
 $('c_item').onchange=setPrice;
-function drawCart(){const C=$('cart');C.textContent='';cart.forEach((c,n)=>{const a=el('article',c.name+' x '+c.qty+(c.foc?' (FOC) ':' @ ₹'+c.price+' = ₹'+c.qty*c.price+' '),C);el('button','Remove',a).onclick=()=>{cart.splice(n,1);drawCart()}});if(cart.length)el('strong','Total ₹'+cart.reduce((t,c)=>t+c.qty*c.price,0),C)}
+function drawCart(){const C=$('cart');C.textContent='';cart.forEach((c,n)=>{const a=el('article',c.name+' x '+c.qty+' ['+c.warranty+']'+(c.foc?' (FOC) ':' @ ₹'+c.price+' = ₹'+c.qty*c.price+' '),C);el('button','Remove',a).onclick=()=>{cart.splice(n,1);drawCart()}});if(cart.length)el('strong','Total ₹'+cart.reduce((t,c)=>t+c.qty*c.price,0),C)}
 $('c_add').onclick=()=>{const i=items.find(i=>i.id==$('c_item').value),q=+$('c_qty').value,foc=$('c_foc').checked,p=foc?'0':$('c_price').value;
 if(!i||!Number.isInteger(q)||q<1||p===''||+p<0){say('Choose an item, quantity and price');return}
 const used=cart.filter(c=>c.id==i.id).reduce((t,c)=>t+c.qty,0);if(used+q>i.qty){say('Only '+i.qty+' in stock');return}
-cart.push({id:i.id,name:i.name,qty:q,price:+p,foc});$('c_foc').checked=false;$('c_qty').value=1;drawCart();say('Added to bill')};
+cart.push({id:i.id,name:i.name,qty:q,price:+p,foc,warranty:$('c_war').value});$('c_war').selectedIndex=0;$('c_foc').checked=false;$('c_qty').value=1;drawCart();say('Added to bill')};
 $('c_make').onclick=async()=>{const name=$('c_name').value.trim(),phone=$('c_phone').value.trim(),mode=$('c_mode').value;
 if(!cart.length||!name||!/^[0-9]{10}$/.test(phone)){say('Add items, customer name and a 10 digit mobile');return}
 const at=Date.now(),bill='FT'+day(at).slice(2).replace(/-/g,'')+'-'+String(at).slice(-6),lines=cart.slice();
@@ -216,14 +217,14 @@ $('c_make').disabled=true;say('Saving bill…');
 try{await db.runTransaction(async t=>{const need={};lines.forEach(c=>need[c.id]=(need[c.id]||0)+c.qty);const got={};
 for(const id in need){got[id]=(await t.get(ref('accessories',id))).data();if(got[id].qty<need[id])throw new Error('Only '+got[id].qty+' '+got[id].name+' in stock')}
 for(const id in need)t.update(ref('accessories',id),{qty:got[id].qty-need[id]});
-lines.forEach(c=>t.set(db.collection('sales').doc(),{at,bill,customer:name,phone,item:c.id,name:c.name,qty:c.qty,price:c.price,foc:!!c.foc,buy:got[c.id].buy,mode,by:who()}))});
+lines.forEach(c=>t.set(db.collection('sales').doc(),{at,bill,customer:name,phone,item:c.id,name:c.name,qty:c.qty,price:c.price,foc:!!c.foc,warranty:c.warranty,buy:got[c.id].buy,mode,by:who()}))});
 cart=[];drawCart();$('c_name').value=$('c_phone').value='';makePdf(bill,at,name,phone,mode,lines);say('Bill saved. Stock updated.')}
 catch(x){say('Bill not saved: '+x.message)}$('c_make').disabled=false};
 function showBill(no){const l=sales.filter(x=>x.bill==no&&!x.cancelled);if(l.length){const f=l[0];makePdf(no,f.at,f.customer,f.phone,f.mode,l);$('billbox').scrollIntoView()}}
 function makePdf(no,at,name,phone,mode,lines){
 const total=lines.reduce((t,c)=>t+c.qty*c.price,0);
 $('billbox').hidden=false;$('billinfo').textContent='Bill '+no+' | '+name+' | ₹'+total;
-$('b_wa').href='https://wa.me/91'+encodeURIComponent(phone)+'?text='+encodeURIComponent('FutureTech Retail & Care\nBill '+no+'\n'+lines.map(c=>c.name+' x '+c.qty+(c.foc?' = FOC':' = Rs '+c.qty*c.price)).join('\n')+'\nTotal: Rs '+total+' ('+mode+')\nThank you!');
+$('b_wa').href='https://wa.me/91'+encodeURIComponent(phone)+'?text='+encodeURIComponent('FutureTech Retail & Care\nBill '+no+'\n'+lines.map(c=>c.name+' x '+c.qty+(c.foc?' = FOC':' = Rs '+c.qty*c.price)+' (Warranty: '+(c.warranty||'No warranty')+')').join('\n')+'\nTotal: Rs '+total+' ('+mode+')\nThank you!');
 file=null;if(!window.jspdf){say('PDF tool did not load. Check internet and reopen the app.');return}
 const p=new jspdf.jsPDF({format:'a5'});let y=14;
 const t=(x,X,o)=>p.text(String(x),X,y,o),line=()=>{p.line(10,y,138,y);y+=6};
@@ -232,7 +233,7 @@ p.setFont('helvetica','normal').setFontSize(8.5);t('Dadri Main Road, Pillar No. 
 p.setFontSize(11);t('BILL / CASH MEMO',74,{align:'center'});y+=4;line();
 p.setFontSize(9);t('Bill No: '+no,10);t('Date: '+new Date(at).toLocaleDateString('en-IN'),138,{align:'right'});y+=5;t('Customer: '+name,10);t('Mobile: '+phone,138,{align:'right'});y+=4;line();
 t('Item',10);t('Qty',90,{align:'right'});t('Rate (Rs)',114,{align:'right'});t('Amount (Rs)',138,{align:'right'});y+=3;line();
-lines.forEach(c=>{const n=p.splitTextToSize(c.name,70);if(y+n.length*5>190){p.addPage();y=14}t(n,10);t(c.qty,90,{align:'right'});t(c.foc?'FOC':c.price,114,{align:'right'});t(c.foc?0:c.qty*c.price,138,{align:'right'});y+=n.length*5});
+lines.forEach(c=>{const n=p.splitTextToSize(c.name+' (Warranty: '+(c.warranty||'No warranty')+')',70);if(y+n.length*5>190){p.addPage();y=14}t(n,10);t(c.qty,90,{align:'right'});t(c.foc?'FOC':c.price,114,{align:'right'});t(c.foc?0:c.qty*c.price,138,{align:'right'});y+=n.length*5});
 line();p.setFont('helvetica','bold').setFontSize(11);t('Total: Rs '+total,138,{align:'right'});y+=7;
 p.setFont('helvetica','normal').setFontSize(8.5);t('Payment: '+mode,10);y+=5;t('This is not a tax invoice. No GST charged.',10);y+=5;t('Thank you for shopping with us!',10);
 file=new File([p.output('blob')],'Bill-'+no+'.pdf',{type:'application/pdf'})}
